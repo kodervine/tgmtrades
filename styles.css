@@ -345,3 +345,6 @@ footer nav a { text-decoration: none; letter-spacing: 0.1em; text-transform: upp
 .final .addon p { margin: 8px 0 0; font-size: 0.95rem; line-height: 1.6; color: var(--muted); }
 .final .addon .addon-note { font-size: 0.78rem; font-style: italic; opacity: 0.85; }
 @media (max-width: 560px) { .addon { padding: 18px 16px; } .addon h3 { font-size: 1.3rem; } }
+
+/* Overnight trading is paused while html[data-overnight="off"]. Set it to "on" in index.html to show it again. */
+html[data-overnight="off"] .ovn { display: none; }

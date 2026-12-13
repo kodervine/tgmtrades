@@ -13,3 +13,6 @@ Colors and font come from thegirlsmanual.com theme: #121212, #E88F8F, cream #F1E
 - [ ] Get Miyyah's approval on the "$2,000 a month" illustration
 - [ ] Confirm trading signals and the TGM Watchlist are included in the $150/$400 plans (not paid add-ons)
 - [ ] Confirm members agree to their screenshots/messages being used; keep 'retire me' and +943% screenshots out of ad creative
+
+## Overnight Trading (paused)
+Hidden via `data-overnight="off"` on the `<html>` tag in `index.html`. To bring it back, change it to `"on"`. It also needs the Stripe order bump turned back on at checkout.
