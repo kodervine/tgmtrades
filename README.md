@@ -16,3 +16,6 @@ Colors and font come from thegirlsmanual.com theme: #121212, #E88F8F, cream #F1E
 
 ## Overnight Trading (paused)
 Hidden via `data-overnight="off"` on the `<html>` tag in `index.html`. To bring it back, change it to `"on"`. It also needs the Stripe order bump turned back on at checkout.
+
+## Vision board studio (/vision-board)
+Self-contained page in `vision-board/index.html` (no build step; works on any static host as `/vision-board`). Visitors pick a theme, tap affirmations, add photos and words, then save a phone or desktop wallpaper image. Theme colours and affirmations are in the `THEMES` and `CATS` constants inside the page script.
