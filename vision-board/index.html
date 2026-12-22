@@ -199,6 +199,8 @@ button{cursor:pointer}
 const FMT={phone:{w:1080,h:1920},desktop:{w:1920,h:1080}};
 const BASE={phone:{text:[450,260],photo:[450,560]},desktop:{text:[420,240],photo:[360,440]}};
 const SCALES=[0.62,0.8,1,1.25,1.5];
+/* extra shrink, used only when the smallest scale still cannot fit every tile without stacking them */
+const FITS=[0.95,0.9,0.85,0.8,0.75,0.7,0.65,0.6,0.55,0.5];
 const MAX_ITEMS=14,MAX_PHOTOS=6;
 const THEMES=[
  {name:"TGM pink",bg:["#f9c9c8","#e8908f"],glow:[[255,255,255],[255,235,230],[210,90,110]],title:"#161012",rule:"#161012",photo:"#ffffff",tiles:[{fill:"#161012",ink:"#ffffff"},{fill:"#ffffff",ink:"#161012"},{fill:"#fde0de",ink:"#4a1019"},{fill:"#fff4f3",ink:"#b23a48"}]},
@@ -226,7 +228,7 @@ const cv=$("cv"),ctx=cv.getContext("2d");
 let fontsOk=false,drag=null,lastUrl=null,lastBlob=null,dl=null;
 
 /* ---------- geometry ---------- */
-function dims(it){const b=BASE[S.format][it.type],k=SCALES[it.scale];return{w:Math.round(b[0]*k),h:Math.round(b[1]*k)}}
+function dims(it){const b=BASE[S.format][it.type],k=SCALES[it.scale]*(it.fit||1);return{w:Math.round(b[0]*k),h:Math.round(b[1]*k)}}
 function safeRect(){
  if(S.format==="phone"){const y=S.guard?580:330,bottom=S.guard?1650:1700;return{x:60,y,w:960,h:bottom-y}}
  return{x:70,y:190,w:1780,h:840};
@@ -254,8 +256,12 @@ function autoLayout(shuffle){
  const order=S.items.slice();
  if(shuffle)for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
  for(let cap=SCALES.length-1;cap>=0;cap--){
-  S.items.forEach(i=>i.placed=false);
+  S.items.forEach(i=>{i.placed=false;i.fit=1});
   if(order.every(it=>tryPlace(it,cap)))return;
+ }
+ for(const fit of FITS){
+  S.items.forEach(i=>{i.placed=false;i.fit=fit});
+  if(order.every(it=>tryPlace(it,0)))return;
  }
  S.items.forEach(i=>i.placed=false);
  order.forEach(it=>{if(!tryPlace(it,0))forcePlace(it)});
@@ -307,7 +313,7 @@ function drawItem(it,t){
   const c=t.tiles[it.color%t.tiles.length];
   ctx.fillStyle=c.fill;rr(it.x,it.y,w,h,30);ctx.fill();ctx.restore();
   const f=fitText(it,w,h);
-  star(it.x+w-34,it.y+34,15,c.ink+"88");
+  const sk=Math.min(1,h/260);star(it.x+w-34*sk,it.y+34*sk,15*sk,c.ink+"88");
   ctx.save();ctx.fillStyle=c.ink;ctx.textAlign="center";ctx.textBaseline="middle";ctx.font=FONT(800,f.size);
   const y0=it.y+h/2-(f.lines.length*f.lh)/2;
   f.lines.forEach((l,i)=>ctx.fillText(l,it.x+w/2,y0+f.lh*(i+0.5)));
@@ -377,7 +383,7 @@ function syncSel(){
  if(!it)return;
  const isText=it.type==="text";$("sel-text").hidden=!isText;$("sel-color").hidden=!isText;
  if(isText&&document.activeElement!==$("sel-text"))$("sel-text").value=it.text;
- $("sel-smaller").disabled=it.pref<=0;$("sel-bigger").disabled=it.pref>=SCALES.length-1;
+ $("sel-smaller").disabled=it.scale<=0;$("sel-bigger").disabled=it.scale>=SCALES.length-1;
 }
 function buildThemes(){
  const box=$("themes");box.textContent="";
@@ -445,21 +451,34 @@ function addCustom(){
  if(hasText(text)){say("That one is already on your board.");return}
  if(addItem({type:"text",text})){inp.value="";say("Added to your board.");refreshAll()}
 }
-async function addPhotos(files){
- let skipped=0,full=false;
+/* Picks are handled one batch at a time so the limits hold; clearing bumps photoRun, which drops unfinished batches. */
+let photoQueue=Promise.resolve(),photoRun=0;
+function queuePhotos(files){
+ const run=photoRun;
+ photoQueue=photoQueue.then(()=>addPhotos(files,run)).catch(()=>say("Could not add those photos. Please try again."));
+ return photoQueue;
+}
+const plural=n=>n+" photo"+(n>1?"s":"");
+async function addPhotos(files,run){
+ let added=0,skipped=0,left=0,boardFull=false;
+ if(run!==photoRun)return;
+ say("Adding photos\u2026");
  for(const f of files){
-  if(photoCount()>=MAX_PHOTOS||S.items.length>=MAX_ITEMS){full=true;break}
+  if(run!==photoRun)return;
+  if(photoCount()>=MAX_PHOTOS||S.items.length>=MAX_ITEMS){boardFull=photoCount()<MAX_PHOTOS;left++;continue}
   try{
    const bmp=await createImageBitmap(f),k=Math.min(1,1400/Math.max(bmp.width,bmp.height)),c=document.createElement("canvas");
    c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));
    c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);if(bmp.close)bmp.close();
-   addItem({type:"photo",img:c,pref:2});
+   if(run!==photoRun)return;
+   if(addItem({type:"photo",img:c,pref:2})){added++;refreshAll()}else{boardFull=true;left++}
   }catch(e){skipped++}
  }
  refreshAll();
- if(skipped)say(skipped+" photo"+(skipped>1?"s":"")+" could not be read. Try JPG or PNG.");
- else if(full)say("Photo limit reached. Delete one to add another.");
- else say("Photos added. Drag them where you want them.");
+ const notes=[];
+ if(skipped)notes.push(plural(skipped)+" could not be read. Try JPG or PNG.");
+ if(left)notes.push((boardFull?"Your board is full":"The limit is "+MAX_PHOTOS+" photos")+", so "+plural(left)+(left>1?" were":" was")+" left out.");
+ say(notes.length?notes.join(" "):added>1?"Photos added. Drag them where you want them.":"Photo added. Drag it where you want it.");
 }
 
 /* ---------- drag, select, keys ---------- */
@@ -488,7 +507,7 @@ cv.addEventListener("keydown",e=>{
 function resize(delta){
  const it=selItem();if(!it)return;
  const cx=it.x+dims(it).w/2,cy=it.y+dims(it).h/2;
- it.pref=Math.max(0,Math.min(SCALES.length-1,it.pref+delta));it.scale=it.pref;
+ it.pref=Math.max(0,Math.min(SCALES.length-1,it.scale+delta));it.scale=it.pref;it.fit=1;
  const d=dims(it);it.x=cx-d.w/2;it.y=cy-d.h/2;clampItem(it);refreshAll();
 }
 $("sel-smaller").addEventListener("click",()=>resize(-1));
@@ -502,10 +521,14 @@ $("title-in").addEventListener("input",e=>{S.title=e.target.value;render(false);
 $("guard-in").addEventListener("change",e=>{S.guard=e.target.checked;autoLayout(false);refreshAll()});
 $("custom-add").addEventListener("click",addCustom);
 $("custom-in").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addCustom()}});
-$("photo-in").addEventListener("change",async e=>{const fl=[...e.target.files];e.target.value="";if(fl.length)await addPhotos(fl)});
-$("photo-clear").addEventListener("click",()=>{S.items=S.items.filter(i=>i.type!=="photo");if(!selItem())S.sel=null;refreshAll();say("All photos removed.")});
+$("photo-in").addEventListener("change",e=>{const fl=[...e.target.files];e.target.value="";if(fl.length)queuePhotos(fl)});
+/* Without these, dropping a photo on the page opens it in the tab and the board is lost. */
+const hasFiles=e=>[...(e.dataTransfer?.types||[])].includes("Files");
+addEventListener("dragover",e=>{if(hasFiles(e))e.preventDefault()});
+addEventListener("drop",e=>{if(!hasFiles(e))return;e.preventDefault();const fl=[...e.dataTransfer.files];if(fl.length)queuePhotos(fl)});
+$("photo-clear").addEventListener("click",()=>{photoRun++;S.items=S.items.filter(i=>i.type!=="photo");if(!selItem())S.sel=null;refreshAll();say("All photos removed.")});
 $("shuffle").addEventListener("click",()=>{autoLayout(true);refreshAll()});
-$("clear").addEventListener("click",()=>{S.items=[];S.sel=null;refreshAll();say("Board cleared. Add your own goals.")});
+$("clear").addEventListener("click",()=>{photoRun++;S.items=[];S.sel=null;refreshAll();say("Board cleared. Add your own goals.")});
 $("tab-edit").addEventListener("click",()=>setView("edit"));
 $("tab-board").addEventListener("click",()=>setView("board"));
 
