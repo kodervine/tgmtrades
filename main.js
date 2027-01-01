@@ -1,7 +1,7 @@
 // Checkout links.
-const MONTHLY_URL = "https://buy.stripe.com/5kQaEXeGd6aKbUKctf9sk0T"; // $150 / month
-const WEEKLY_URL = "https://buy.stripe.com/8x2dR91TrdDce2SgJv9sk0Z"; // $60 / week
-const QUARTERLY_URL = "https://buy.stripe.com/8x2dR90Pn8iS8Iyal79sk0N"; // $400 / quarter
+const MONTHLY_URL = "https://buy.stripe.com/14A8wP69HfLk9MCeBn9sk13"; // $200 / month
+const WEEKLY_URL = "https://buy.stripe.com/6oU00j69H42C3oe8cZ9sk12"; // $75 / week
+const QUARTERLY_URL = "https://buy.stripe.com/dRmaEX1TrfLk8Iy3WJ9sk11"; // $550 / quarter
 
 document.querySelectorAll("[data-join]").forEach((a) => (a.href = MONTHLY_URL));
 document.querySelectorAll("[data-join-w]").forEach((a) => (a.href = WEEKLY_URL));
